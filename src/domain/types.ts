@@ -18,3 +18,9 @@ export interface SearchResult {
   score: number;
   matches: MatchProperty[];
 }
+
+export interface AddArtistResult {
+  genre: string;
+  artist: string;
+  added: boolean;
+}

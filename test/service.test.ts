@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GenreNotFoundError, ValidationError } from '../src/domain/errors.js';
 import { freshService } from './helpers.js';
 
 describe('search: examples from the assignment', () => {
@@ -20,6 +21,15 @@ describe('search: examples from the assignment', () => {
       { name: 'Eddy Verde', score: 1, matches: ['movies'] },
       { name: 'Greta Heissenberger', score: 1, matches: ['movies'] },
       { name: 'Justin Coker', score: 1, matches: ['movies'] },
+    ]);
+  });
+
+  it('beethoven only appears after addMusicArtist', () => {
+    const svc = freshService();
+    expect(svc.search('beethoven')).toEqual([]);
+    svc.addMusicArtist('Classical', 'Beethoven');
+    expect(svc.search('beethoven')).toEqual([
+      { name: 'Bonnie Wang', score: 2, matches: ['artists'] },
     ]);
   });
 });
@@ -83,5 +93,53 @@ describe('search: scoring rules', () => {
       matches: ['location', 'artists'],
     });
     expect(() => svc.search('(')).not.toThrow();
+  });
+});
+
+describe('addMusicArtist', () => {
+  it('adds a new artist and reports it', () => {
+    expect(freshService().addMusicArtist('Classical', 'Beethoven')).toEqual({
+      genre: 'Classical',
+      artist: 'Beethoven',
+      added: true,
+    });
+  });
+
+  it('avoids duplicates, case-insensitively', () => {
+    const svc = freshService();
+    expect(svc.addMusicArtist('Classical', 'mozart').added).toBe(false);
+    expect(svc.addMusicArtist('Classical', '  MOZART ').added).toBe(false);
+    svc.addMusicArtist('Classical', 'Beethoven');
+    expect(svc.addMusicArtist('Classical', 'beethoven').added).toBe(false);
+  });
+
+  it('finds the genre case-insensitively and returns the canonical name', () => {
+    expect(freshService().addMusicArtist(' classical ', 'Liszt').genre).toBe('Classical');
+  });
+
+  it('throws for an unknown genre', () => {
+    expect(() => freshService().addMusicArtist('Polka', 'X')).toThrow(GenreNotFoundError);
+  });
+
+  it('throws for a blank artist', () => {
+    expect(() => freshService().addMusicArtist('Rock', '   ')).toThrow(ValidationError);
+  });
+
+  it('affects every person who has that genre', () => {
+    const svc = freshService();
+    svc.addMusicArtist('Rock', 'Zzyzx Band');
+    expect(svc.search('zzyzx').map((r) => r.name)).toEqual([
+      'Doug Akridge',
+      'Eddy Verde',
+      'Greta Heissenberger',
+      'Jason Leo',
+    ]);
+  });
+
+  it('does not leak state between service instances', () => {
+    const a = freshService();
+    const b = freshService();
+    a.addMusicArtist('Classical', 'Beethoven');
+    expect(b.search('beethoven')).toEqual([]);
   });
 });

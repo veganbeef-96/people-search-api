@@ -1,4 +1,6 @@
+import { GenreNotFoundError, ValidationError } from '../domain/errors.js';
 import type {
+  AddArtistResult,
   Dataset,
   MatchProperty,
   Person,
@@ -77,6 +79,21 @@ export class PeopleService {
     return results.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   }
 
+  /**
+   * Adds `artist` to `genre`. Genre lookup and duplicate detection are
+   * case-insensitive and whitespace-trimmed. Throws if the genre is unknown.
+   */
+  addMusicArtist(genre: string, artist: string): AddArtistResult {
+    const cleanArtist = artist.trim();
+    if (cleanArtist === '') throw new ValidationError('artist must not be blank');
+
+    const entry = this.genres.get(norm(genre));
+    if (!entry) throw new GenreNotFoundError(genre);
+
+    const exists = entry.artists.some((a) => norm(a) === norm(cleanArtist));
+    if (!exists) entry.artists.push(cleanArtist);
+    return { genre: entry.name, artist: cleanArtist, added: !exists };
+  }
 
   /** Artists attached to a person via their genres. */
   private personArtists(person: Person): string[] {
